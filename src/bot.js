@@ -409,6 +409,7 @@ Object.entries(endpoints)
     if (!chan) return;
     const user = chatMessage.user;
     const { message, username } = getMessage(chatMessage);
+    const division = user.division ? `(${user.division.replace('_', ' ')})` : '';
     const data = {
       embed: {
         author: {
@@ -418,7 +419,7 @@ Object.entries(endpoints)
         description: message,
         color: ranks[user.mainGroup.name] || ranks.User,
         footer: {
-          text: `ID:${user.id}, LV:${user.level}(${user.division.replace('_', ' ')})`,
+          text: `ID:${user.id}, LV:${user.level}${division}`,
         },
       },
     };
