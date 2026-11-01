@@ -65,27 +65,31 @@ class Connection extends EventEmitter {
         this._connected = false;
         this.emit('disconnect', this);
       }).on('error', (e) => {
-        this.emit('error'. e, this);
+        this.emit('error', e, this);
       }).on('message', (data) => {
-        this.emit('message/received');
+        try {
+          this.emit('message/received');
 
-        const parsedData = parse(data);
-        const { action } = parsedData;
+          const parsedData = parse(data);
+          const { action } = parsedData;
 
-        const baseEvent = `message/${action}`;
-        let emitted = this.emit(baseEvent, parsedData, this);
+          const baseEvent = `message/${action}`;
+          let emitted = this.emit(baseEvent, parsedData, this);
 
-        if (action === 'getMessageAuto') {
-          const { message } = parsedData;
-          emitted |= this.emit(`${baseEvent}/${message[0]}`, message, this);
-        } else if (action === 'getMessage' || action === 'getPrivateMessage') {
-          const room = chatNames[parsedData.idRoom - 1] || parsedData.idRoom;
-          parsedData.room = room;
-          emitted |= this.emit(`${baseEvent}/${room}`, parsedData, this);
-        }
+          if (action === 'getMessageAuto') {
+            const { message } = parsedData;
+            emitted |= this.emit(`${baseEvent}/${message[0]}`, message, this);
+          } else if (action === 'getMessage' || action === 'getPrivateMessage') {
+            const room = chatNames[parsedData.idRoom - 1] || parsedData.idRoom;
+            parsedData.room = room;
+            emitted |= this.emit(`${baseEvent}/${room}`, parsedData, this);
+          }
 
-        if (!emitted) {
-          this.emit(UNHANDLED_MESSAGE, parsedData, this);
+          if (!emitted) {
+            this.emit(UNHANDLED_MESSAGE, parsedData, this);
+          }
+        } catch (err) {
+          this.emit('error', err, this);
         }
       });
     }).catch((res) => {
