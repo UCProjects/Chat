@@ -13,8 +13,8 @@ exports.add = ({id, user: {id: userid, username}}, room) => {
   const cache = rooms.get(room);
   cache.push(id);
   
-  if (cache.size > limit) {
-    record.delete(cache.pop());
+  if (cache.length > limit) {
+    record.delete(cache.shift());
   }
 };
 
