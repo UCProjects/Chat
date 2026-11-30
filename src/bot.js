@@ -1,6 +1,7 @@
 const axios = require('axios');
 const Eris = require('eris');
 const chatRecord = require('./util/chat-record');
+const applicationEmoji = require('./applicationEmoji');
 const EMOJI = require('./discordEmoji');
 const { prepareEmoteImage } = require('./emoteImage');
 const { endpoints, autoTemplates } = require('./endpoints');
@@ -46,6 +47,7 @@ const discord = new Eris.CommandClient(process.env.DISCORD_BOT_TOKEN, {
 }, {
   prefix: ['@mention', '~'],
 });
+const appEmoji = applicationEmoji(discord);
 
 const commandRequirements = {
   userIDs: [
@@ -58,17 +60,12 @@ const commandRequirements = {
 
 discord.on('error', (err) => console.log(err.code ? `Error: ${err.code}${err.message?`: ${err.message}`:''}` : err));
 
-const emojiGuilds = [
-  '797805263658418196', // emote server
-  '703480379545354261', // main server
-];
 const emojiMimeTypes = {
   png: 'image/png',
   gif: 'image/gif',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
 };
-const emojiLimitCodes = [30008, 30018];
 const emojiMaxBytes = 256 * 1024;
 
 function emoteKey(input = '') {
@@ -99,26 +96,11 @@ async function uploadEmoji(key, override) {
     throw new Error(`Image is ${Math.round(prepared.buffer.length / 1024)} KB, over Discord's ${emojiMaxBytes / 1024} KB limit`);
   }
   const image = `data:${prepared.mime};base64,${prepared.buffer.toString('base64')}`;
-  const name = emojiName(key, override);
-
-  const skipped = [];
-  for (const guildID of emojiGuilds) {
-    if (!discord.guilds.has(guildID)) {
-      skipped.push(`${guildID} (bot is not in this guild)`);
-      continue;
-    }
-    try {
-      return await discord.createGuildEmoji(guildID, { name, image }, `Registered for ${key}`);
-    } catch (err) {
-      if (!emojiLimitCodes.includes(err.code)) throw err;
-      skipped.push(`${guildID} (no emoji slots left)`);
-    }
-  }
-  throw new Error(`No guild could take the emoji: ${skipped.join(', ')}`);
+  return appEmoji.create(emojiName(key, override), image);
 }
 
 const pending = new Map();
-const emotes = discord.registerCommand('emotes', (msg, args) => {
+const emotes = discord.registerCommand('emotes', async (msg, args) => {
   const run = !!args.length;
   const tempKey = args[0] || '';
   const url = tempKey.lastIndexOf('/') + 1;
@@ -135,6 +117,7 @@ const emotes = discord.registerCommand('emotes', (msg, args) => {
 
   const emoji = [];
   discord.guilds.forEach(({emojis}) => emoji.push(...emojis.filter(({id}) => !EMOJI[id])));
+  emoji.push(...(await appEmoji.list()).filter(({id}) => !EMOJI[id]));
 
   const safeEmoji = emoji.slice(0, 20);
 
